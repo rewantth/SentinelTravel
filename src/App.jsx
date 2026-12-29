@@ -2,14 +2,37 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, DatabaseZap, Radar, RefreshCw } from "lucide-react";
 
 import { api, WS_BASE } from "./api.js";
+import { useLocalStorage } from "./hooks/useLocalStorage.js";
 import AlertsBriefingList from "./components/AlertsBriefingList/AlertsBriefingList.jsx";
 import ChartsPanel from "./components/ChartsPanel/ChartsPanel.jsx";
+import FilterBar from "./components/FilterBar/FilterBar.jsx";
 import InterceptTape from "./components/InterceptTape/InterceptTape.jsx";
 import MissionBriefing from "./components/MissionBriefing/MissionBriefing.jsx";
 import SignalIntercepts from "./components/SignalIntercepts/SignalIntercepts.jsx";
 import ThemeToggle from "./components/ThemeToggle/ThemeToggle.jsx";
 import ThreatGrid from "./components/ThreatGrid/ThreatGrid.jsx";
 import WorldMap from "./components/WorldMap/WorldMap.jsx";
+
+const DEFAULT_FILTERS = { query: "", severity: "all", status: "all", watchlistOnly: false };
+
+function matchesQuery(alert, query) {
+  if (!query) {
+    return true;
+  }
+  const haystack = [
+    alert.user_email,
+    alert.alert_id,
+    alert.current_login_location?.country,
+    alert.current_login_location?.city,
+    alert.previous_login_location?.country,
+    alert.previous_login_location?.city,
+    ...(alert.reasons || []).map((reason) => `${reason.code} ${reason.detail}`),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(query.trim().toLowerCase());
+}
 
 function commandButtonClass(tone = "cyan") {
   const tones = {
@@ -27,6 +50,35 @@ export default function App() {
   const [feed, setFeed] = useState([]);
   const [status, setStatus] = useState("booting telemetry");
   const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [watchlist, setWatchlist] = useLocalStorage("sentineltravel.watchlist", []);
+
+  const watchlistSet = useMemo(() => new Set(watchlist), [watchlist]);
+  const togglePin = useCallback(
+    (alertId) => {
+      setWatchlist((current) =>
+        current.includes(alertId) ? current.filter((id) => id !== alertId) : [...current, alertId],
+      );
+    },
+    [setWatchlist],
+  );
+
+  const visibleAlerts = useMemo(
+    () =>
+      alerts.filter((alert) => {
+        if (filters.severity !== "all" && alert.severity !== filters.severity) {
+          return false;
+        }
+        if (filters.status !== "all" && alert.triage_status !== filters.status) {
+          return false;
+        }
+        if (filters.watchlistOnly && !watchlistSet.has(alert.alert_id)) {
+          return false;
+        }
+        return matchesQuery(alert, filters.query);
+      }),
+    [alerts, filters, watchlistSet],
+  );
 
   const refresh = useCallback(async ({ seedIfEmpty = false } = {}) => {
     setLoading(true);
@@ -164,17 +216,34 @@ export default function App() {
           <SignalIntercepts summary={summary} />
         </div>
 
+        <div className="mb-4">
+          <FilterBar
+            filters={filters}
+            onChange={setFilters}
+            onClear={() => setFilters(DEFAULT_FILTERS)}
+            visibleCount={visibleAlerts.length}
+            totalCount={alerts.length}
+            watchlistCount={watchlist.length}
+          />
+        </div>
+
         <div className={`${criticalPulse ? "shadow-crimson" : ""}`}>
-          <ThreatGrid alerts={alerts} selectedId={selectedId} onSelect={setSelectedAlert} />
+          <ThreatGrid alerts={visibleAlerts} selectedId={selectedId} onSelect={setSelectedAlert} />
         </div>
 
         <div className="mt-4 grid gap-4 2xl:grid-cols-[1fr_.95fr]">
-          <AlertsBriefingList alerts={alerts} selectedId={selectedId} onSelect={setSelectedAlert} />
+          <AlertsBriefingList
+            alerts={visibleAlerts}
+            selectedId={selectedId}
+            onSelect={setSelectedAlert}
+            pinnedIds={watchlistSet}
+            onTogglePin={togglePin}
+          />
           <ChartsPanel summary={summary} />
         </div>
 
         <div className="mt-4">
-          <WorldMap alerts={alerts} onSelect={setSelectedAlert} />
+          <WorldMap alerts={visibleAlerts} onSelect={setSelectedAlert} />
         </div>
 
         <div className="mt-4 xl:hidden">

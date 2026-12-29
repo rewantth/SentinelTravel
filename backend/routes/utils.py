@@ -7,7 +7,7 @@ from typing import Any
 
 import aiosqlite
 
-from database import json_dumps, row_to_dict
+from ..database import json_dumps, row_to_dict
 
 
 def model_to_dict(model: Any) -> dict[str, Any]:

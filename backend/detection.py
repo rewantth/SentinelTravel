@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sqlite3
 import uuid
 from collections import Counter, defaultdict
@@ -14,10 +15,28 @@ from typing import Any, Optional
 
 import aiosqlite
 
-from database import DB_PATH, json_dumps, row_to_dict
-from models import ACTION_CATALOG, MITRE_CATALOG, severity_for_score
+from .database import DB_PATH, json_dumps, row_to_dict
+from .models import ACTION_CATALOG, MITRE_CATALOG, severity_for_score
 
-IMPOSSIBLE_TRAVEL_KMH = 900
+
+def _impossible_travel_threshold() -> float:
+    """Speed, in km/h, above which travel between two logins is impossible.
+
+    Override with SENTINELTRAVEL_IMPOSSIBLE_TRAVEL_KMH. Falls back to 900 km/h
+    (roughly cruising speed of a commercial jet) when unset or invalid.
+    """
+    try:
+        value = float(os.environ.get("SENTINELTRAVEL_IMPOSSIBLE_TRAVEL_KMH", "900"))
+    except ValueError:
+        return 900.0
+    return value if value > 0 else 900.0
+
+
+IMPOSSIBLE_TRAVEL_KMH = _impossible_travel_threshold()
+
+# A user needs at least this many successful logins before an off-hours login is
+# treated as anomalous, so the signal does not fire on sparse early history.
+ATYPICAL_HOUR_MIN_HISTORY = 3
 
 
 def parse_timestamp(value: Optional[Any]) -> Optional[datetime]:
@@ -293,6 +312,23 @@ def evaluate_login(
         current.get("os") and current["os"] not in baseline["known_oses"]
     ):
         reasons.append(_risk_reason("new_browser_or_os", 10, "Browser or operating system has not appeared in the user's baseline."))
+
+    # Atypical login hour: once the user has a few successful logins on record, a
+    # login during an hour they have never authenticated in adds account-takeover
+    # context (common with overnight credential-stuffing and session hijacking).
+    current_hour = _event_hour(current)
+    if (
+        current_hour is not None
+        and baseline["successful_logins"] >= ATYPICAL_HOUR_MIN_HISTORY
+        and not _is_normal_hour(baseline, current)
+    ):
+        reasons.append(
+            _risk_reason(
+                "atypical_login_hour",
+                10,
+                f"Login at hour {current_hour:02d}:00 has not appeared in the user's baseline.",
+            )
+        )
 
     # Network, MFA, and credential-stuffing signals add identity-threat context
     # that can turn realistic travel into a high-priority SOC investigation.

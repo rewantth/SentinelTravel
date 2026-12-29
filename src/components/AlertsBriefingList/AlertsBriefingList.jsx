@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Crosshair, Eye, ShieldCheck } from "lucide-react";
+import { Star } from "lucide-react";
 
 import SeverityStamp from "../SeverityStamp/SeverityStamp.jsx";
 
@@ -32,7 +32,15 @@ function reasonLine(alert) {
   return primary?.detail || "Behavioral anomaly requires analyst review.";
 }
 
-export default function AlertsBriefingList({ alerts = [], selectedId, onSelect }) {
+export default function AlertsBriefingList({
+  alerts = [],
+  selectedId,
+  onSelect,
+  pinnedIds,
+  onTogglePin,
+}) {
+  const isPinned = (id) => (pinnedIds instanceof Set ? pinnedIds.has(id) : false);
+
   return (
     <section className="border border-line bg-void/70 shadow-panel backdrop-blur-md">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -43,44 +51,55 @@ export default function AlertsBriefingList({ alerts = [], selectedId, onSelect }
         <div className="font-mono text-xs text-cyan">{alerts.length} records</div>
       </div>
       <div className="max-h-[430px] overflow-auto">
+        {alerts.length === 0 && (
+          <p className="px-4 py-6 font-mono text-xs text-slate-500">No alerts match the current filters.</p>
+        )}
         {alerts.map((alert) => {
           const active = selectedId === alert.alert_id;
+          const pinned = isPinned(alert.alert_id);
           return (
-            <button
+            <div
               key={alert.alert_id}
-              type="button"
-              onClick={() => onSelect(alert)}
-              className={`group grid w-full grid-cols-[auto_minmax(0,1.2fr)_auto] items-center gap-4 border-b border-line/80 px-4 py-3 text-left transition hover:bg-cyan/10 ${
-                active ? "bg-cyan/15" : "bg-transparent"
-              }`}
+              className={`relative border-b border-line/80 transition hover:bg-cyan/10 ${active ? "bg-cyan/15" : "bg-transparent"}`}
             >
-              <span className={`h-3 w-3 rounded-full ${severityDot[alert.severity]} ${alert.severity === "critical" ? "animate-flicker" : ""}`} />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-2">
-                  <SeverityStamp severity={alert.severity} />
-                  <span className="font-mono text-xs text-slate-400">{alert.alert_id}</span>
+              <button
+                type="button"
+                onClick={() => onSelect(alert)}
+                className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-4 px-4 py-3 pr-12 text-left"
+              >
+                <span className={`h-3 w-3 rounded-full ${severityDot[alert.severity]} ${alert.severity === "critical" ? "animate-flicker" : ""}`} />
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <SeverityStamp severity={alert.severity} />
+                    <span className="font-mono text-xs text-slate-400">{alert.alert_id}</span>
+                  </span>
+                  <span className="mt-2 block truncate font-display text-sm uppercase text-white">
+                    <DecodedText text={`${alert.user_email} :: ${reasonLine(alert)}`} />
+                  </span>
+                  <span className="mt-1 block font-mono text-xs text-slate-400">
+                    {alert.previous_login_location?.city || "Unknown"} -> {alert.current_login_location?.city || "Unknown"} |
+                    {" "}
+                    {Math.round(alert.required_speed_kmh).toLocaleString()} km/h
+                  </span>
                 </span>
-                <span className="mt-2 block truncate font-display text-sm uppercase text-white">
-                  <DecodedText text={`${alert.user_email} :: ${reasonLine(alert)}`} />
-                </span>
-                <span className="mt-1 block font-mono text-xs text-slate-400">
-                  {alert.previous_login_location?.city || "Unknown"} -> {alert.current_login_location?.city || "Unknown"} |
-                  {" "}
-                  {Math.round(alert.required_speed_kmh).toLocaleString()} km/h
-                </span>
-              </span>
-              <span className="flex translate-x-2 items-center gap-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100">
-                <span title="Classify" className="grid h-8 w-8 place-items-center border border-cyan/40 text-cyan">
-                  <ShieldCheck size={15} />
-                </span>
-                <span title="Investigate" className="grid h-8 w-8 place-items-center border border-amber/50 text-amber">
-                  <Eye size={15} />
-                </span>
-                <span title="Confirm" className="grid h-8 w-8 place-items-center border border-crimson/50 text-crimson">
-                  <Crosshair size={15} />
-                </span>
-              </span>
-            </button>
+              </button>
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(alert.alert_id)}
+                  aria-label={pinned ? "Remove from watchlist" : "Add to watchlist"}
+                  aria-pressed={pinned}
+                  title={pinned ? "Remove from watchlist" : "Add to watchlist"}
+                  className={`absolute right-3 top-3 grid h-8 w-8 place-items-center border transition ${
+                    pinned
+                      ? "border-amber bg-amber/20 text-amber"
+                      : "border-line text-slate-500 hover:border-amber/60 hover:text-amber"
+                  }`}
+                >
+                  <Star size={15} className={pinned ? "fill-amber" : ""} />
+                </button>
+              )}
+            </div>
           );
         })}
       </div>

@@ -7,9 +7,9 @@ from typing import Annotated, Optional
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from database import get_db, row_to_dict
-from models import TRIAGE_TRANSITIONS
-from schemas import Alert, AlertNote, AlertNoteCreate, AlertTriageUpdate, AuditLog
+from ..database import get_db, row_to_dict
+from ..models import TRIAGE_TRANSITIONS
+from ..schemas import Alert, AlertNote, AlertNoteCreate, AlertTriageUpdate, AuditLog
 from .utils import get_alert_or_404, model_to_dict, write_audit_log
 
 router = APIRouter(tags=["Alerts"])

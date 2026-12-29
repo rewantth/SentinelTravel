@@ -9,8 +9,8 @@ from typing import Annotated, Any
 import aiosqlite
 from fastapi import APIRouter, Depends
 
-from database import get_db, row_to_dict
-from schemas import DashboardSummary, TimelineEvent
+from ..database import get_db, row_to_dict
+from ..schemas import DashboardSummary, TimelineEvent
 
 router = APIRouter(tags=["Dashboard"])
 

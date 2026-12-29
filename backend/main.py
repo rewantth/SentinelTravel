@@ -3,13 +3,31 @@
 from __future__ import annotations
 
 import json
+import os
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from database import initialize_database
-from routes import alerts, dashboard, detection_routes, exports, login_events
+from .database import initialize_database
+from .routes import alerts, dashboard, detection_routes, exports, login_events
+
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+
+
+def allowed_origins() -> list[str]:
+    """Read allowed CORS origins from the environment.
+
+    Set SENTINELTRAVEL_CORS_ORIGINS to a comma-separated list to override the
+    local development defaults.
+    """
+    raw = os.environ.get("SENTINELTRAVEL_CORS_ORIGINS", "")
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins or list(DEFAULT_CORS_ORIGINS)
 
 
 class ConnectionManager:
@@ -36,17 +54,26 @@ class ConnectionManager:
             self.disconnect(connection)
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await initialize_database()
+    yield
+
+
 app = FastAPI(
     title="SentinelTravel",
     description="Identity threat detection and impossible travel analytics over synthetic authentication logs.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 app.state.connection_manager = ConnectionManager()
 
+# allow_credentials stays False because the API uses no cookies or sessions;
+# that keeps a concrete origin list valid instead of the invalid "*" + credentials combination.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
-    allow_credentials=True,
+    allow_origins=allowed_origins(),
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -56,11 +83,6 @@ app.include_router(alerts.router)
 app.include_router(detection_routes.router)
 app.include_router(dashboard.router)
 app.include_router(exports.router)
-
-
-@app.on_event("startup")
-async def startup() -> None:
-    await initialize_database()
 
 
 @app.get("/health")
@@ -78,4 +100,3 @@ async def websocket_alerts(websocket: WebSocket) -> None:
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
-

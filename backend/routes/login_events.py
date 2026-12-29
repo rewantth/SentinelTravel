@@ -11,8 +11,8 @@ import aiosqlite
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import ValidationError
 
-from database import get_db, row_to_dict
-from schemas import CsvUploadResult, LoginEvent, LoginEventCreate
+from ..database import get_db, row_to_dict
+from ..schemas import CsvUploadResult, LoginEvent, LoginEventCreate
 from .utils import insert_login_event, model_to_dict
 
 router = APIRouter(tags=["Login Events"])

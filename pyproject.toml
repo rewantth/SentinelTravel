@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+# Run from the repository root with `python -m pytest`.
+pythonpath = ["."]
+testpaths = ["backend/tests"]
+addopts = "-ra"

@@ -8,10 +8,10 @@ from typing import Annotated
 import aiosqlite
 from fastapi import APIRouter, Depends, Request
 
-from database import get_db, row_to_dict
-from detection import run_detection
-from sample_data import reset_and_seed
-from schemas import DetectionRunResult
+from ..database import get_db, row_to_dict
+from ..detection import run_detection
+from ..sample_data import reset_and_seed
+from ..schemas import DetectionRunResult
 
 router = APIRouter(tags=["Detection"])
 

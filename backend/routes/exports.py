@@ -11,7 +11,7 @@ import aiosqlite
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
-from database import get_db, row_to_dict
+from ..database import get_db, row_to_dict
 from .utils import get_alert_or_404
 
 router = APIRouter(tags=["Exports"])

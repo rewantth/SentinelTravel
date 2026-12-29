@@ -17,7 +17,7 @@ from typing import Any
 
 import aiosqlite
 
-from database import json_dumps
+from .database import json_dumps
 
 COMPANY_NAME = "NexusCorp"
 COMPANY_DOMAIN = "nexuscorp.io"
